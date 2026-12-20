@@ -1,17 +1,19 @@
 import { resolve as _resolve } from 'path';
 import TerserPlugin from 'terser-webpack-plugin';
-import MonacoWebpackPlugin from 'monaco-editor-webpack-plugin';
+
 
 
 const serverConfig = {
     devtool: 'source-map',
     target: 'browserslist',
-    entry: './src/index.ts',
+    // Only the extension entry exports a library. Monaco also compiles standalone workers.
+    entry: {
+        main: { import: './src/index.ts', library: { type: 'module', export: 'default' } },
+    },
     output: {
         path: _resolve('.', 'dist'),
         filename: 'index.js',
-        libraryTarget: 'module',
-        libraryExport: 'default',
+        module: true,
     },
     resolve: {
         extensions: ['.ts', '.js'],
@@ -92,11 +94,7 @@ const serverConfig = {
         },
         */
     },
-    plugins: [
-        new MonacoWebpackPlugin({
-            languages: ['javascript'],
-        }),
-    ],
+    externalsType: 'module',
     externals: function ({ context, request }, callback) {
         if (request.includes('node_modules') || context.includes('node_modules')) {
             return callback();

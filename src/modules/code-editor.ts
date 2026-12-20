@@ -665,6 +665,15 @@ async function setupEditor() {
     if (!settings.code_editor || monaco)
         return;
 
+    // Let Webpack emit the workers as separate chunks relative to this module.
+    globalThis.MonacoEnvironment ??= {
+        getWorker(_id: string, label: string) {
+            if (label === 'javascript' || label === 'typescript') {
+                return new Worker(new URL('monaco-editor/language/typescript/ts.worker.js', import.meta.url), { type: 'module' });
+            }
+            return new Worker(new URL('monaco-editor/editor/editor.worker.js', import.meta.url), { type: 'module' });
+        },
+    };
     monaco = await import('monaco-editor');
 
     // 1. Registered Language
