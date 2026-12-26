@@ -211,6 +211,10 @@ export function getActivatedWIEntries(): WorldInfoEntry[] {
  * @returns WI entries
  */
 export async function getWorldInfoEntries(name?: string): Promise<WorldInfoEntry[]> {
+    return readBook(name);
+}
+
+async function readBook(name?: string, renderCandidates?: Set<WorldInfoEntry>): Promise<WorldInfoEntry[]> {
     // @ts-expect-error
     const lore = (name || characters[this_chid]?.data?.extensions?.world || power_user.persona_description_lorebook || chat_metadata[METADATA_KEY] || '') as string;
     const lorebook = await loadWorldInfo(lore) as LoreBook;
@@ -219,16 +223,23 @@ export async function getWorldInfoEntries(name?: string): Promise<WorldInfoEntry
         return [];
     }
 
-    const entries = Object.values(lorebook.entries).map(entry => {
-        const clone = { ...entry };
-        // modify in place
+    const entries = Object.values(lorebook.entries);
+    for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        if (renderCandidates && !entry.comment?.startsWith('[RENDER:') &&
+            !(entry.content.startsWith('@@') && entry.content.includes('@@render_'))) continue;
+        // Avoid Babel's per-key spread helper for plain WI records. Spread still
+        // defines an own property for legacy books containing a __proto__ key.
+        const clone = Object.prototype.hasOwnProperty.call(entry, '__proto__')
+            ? { ...entry } : Object.assign({}, entry);
         clone.uid = Number(entry.uid);
         const [decorators, content] = parseDecorators(entry.content);
         clone.decorators = decorators;
         clone.content = content;
         clone.world = lore;
-        return clone;
-    });
+        entries[i] = clone;
+        renderCandidates?.add(clone);
+    }
 
     return entries.sort(getWorldInfoSorter(entries));
 }
@@ -681,15 +692,24 @@ export async function getEnabledWorldInfoEntries(
     onlyExisting: boolean = true
 ): Promise<WorldInfoEntry[]> {
 
-    let results: WorldInfoEntry[] = [];
     const lorebooks = getEnabledLoreBooks(chara, global, persona, charaExtra, chat, onlyExisting);
-    for (const book of lorebooks) {
-        const worldInfo = await getWorldInfoEntries(book);
-        if (worldInfo?.length > 0) {
-            results = results.concat(worldInfo);
-        }
-    }
+    return collectEntries(lorebooks);
+}
 
+export async function getRenderWorldInfoEntries() {
+    const candidates = new Set<WorldInfoEntry>();
+    const entries = await collectEntries(getEnabledLoreBooks(), candidates);
+    // Filter only after both sorts: even unrelated legacy entries with missing
+    // depths can change which tied hook wins its inclusion group.
+    return entries.filter(entry => candidates.has(entry));
+}
+
+async function collectEntries(lorebooks: string[], renderCandidates?: Set<WorldInfoEntry>) {
+    const results: WorldInfoEntry[] = [];
+    for (const book of lorebooks) {
+        const worldInfo = await readBook(book, renderCandidates);
+        for (let i = 0; i < worldInfo.length; i++) results.push(worldInfo[i]);
+    }
     return results.sort(getWorldInfoSorter(results));
 }
 
@@ -704,7 +724,11 @@ const DEPTH_MAPPING = {
 };
 
 function getWorldInfoSorter(entries: WorldInfoEntry[]) {
-    const top = Math.max(...entries.map(x => x.position === world_info_position.atDepth ? x.depth : 0));
+    let top = -Infinity;
+    for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        top = Math.max(top, entry.position === world_info_position.atDepth ? entry.depth : 0);
+    }
     return (a: WorldInfoEntry, b: WorldInfoEntry) => worldInfoSorter(a, b, top);
 }
 
@@ -742,6 +766,19 @@ function worldInfoSorter(a: WorldInfoEntry, b: WorldInfoEntry, top: number = DEF
 }
 
 export class WorldInfoDecorators {
+    static matchesEnabled(entry: WorldInfoEntry, decorator?: string, prefix?: string): boolean {
+        const byComment = prefix != null && entry.comment?.startsWith(prefix);
+        // Most entries are unrelated to this hook. Only split arguments for candidates.
+        if (!byComment) {
+            if (!decorator) return false;
+            if (entry.decorators?.length) {
+                if (!entry.decorators.some(d => d.startsWith(decorator))) return false;
+            } else if (!entry.content.startsWith('@@')) return false;
+        }
+        const parsed = new WorldInfoDecorators(entry);
+        return parsed.isEnabled && (byComment || parsed.has(decorator));
+    }
+
     decorators: string[] = [];
     arguments: string[] = [];
     cleanContent: string = '';
@@ -751,7 +788,7 @@ export class WorldInfoDecorators {
     constructor(entry: WorldInfoEntry, override: boolean = false) {
         this.entry = entry;
         if (entry.decorators?.length) {
-            this.decorators = structuredClone(entry.decorators);
+            this.decorators = entry.decorators.slice();
             this.cleanContent = entry.content;
         } else {
             const [decorators, cleanContent] = parseDecorators(entry.content);
