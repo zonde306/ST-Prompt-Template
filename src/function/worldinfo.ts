@@ -219,16 +219,20 @@ export async function getWorldInfoEntries(name?: string): Promise<WorldInfoEntry
         return [];
     }
 
-    const entries = Object.values(lorebook.entries).map(entry => {
-        const clone = { ...entry };
-        // modify in place
+    const entries = Object.values(lorebook.entries);
+    for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        // Avoid Babel's per-key spread helper for plain WI records. Spread still
+        // defines an own property for legacy books containing a __proto__ key.
+        const clone = Object.prototype.hasOwnProperty.call(entry, '__proto__')
+            ? { ...entry } : Object.assign({}, entry);
         clone.uid = Number(entry.uid);
         const [decorators, content] = parseDecorators(entry.content);
         clone.decorators = decorators;
         clone.content = content;
         clone.world = lore;
-        return clone;
-    });
+        entries[i] = clone;
+    }
 
     return entries.sort(getWorldInfoSorter(entries));
 }
@@ -681,13 +685,11 @@ export async function getEnabledWorldInfoEntries(
     onlyExisting: boolean = true
 ): Promise<WorldInfoEntry[]> {
 
-    let results: WorldInfoEntry[] = [];
+    const results: WorldInfoEntry[] = [];
     const lorebooks = getEnabledLoreBooks(chara, global, persona, charaExtra, chat, onlyExisting);
     for (const book of lorebooks) {
         const worldInfo = await getWorldInfoEntries(book);
-        if (worldInfo?.length > 0) {
-            results = results.concat(worldInfo);
-        }
+        for (let i = 0; i < worldInfo.length; i++) results.push(worldInfo[i]);
     }
 
     return results.sort(getWorldInfoSorter(results));
@@ -704,7 +706,11 @@ const DEPTH_MAPPING = {
 };
 
 function getWorldInfoSorter(entries: WorldInfoEntry[]) {
-    const top = Math.max(...entries.map(x => x.position === world_info_position.atDepth ? x.depth : 0));
+    let top = -Infinity;
+    for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        top = Math.max(top, entry.position === world_info_position.atDepth ? entry.depth : 0);
+    }
     return (a: WorldInfoEntry, b: WorldInfoEntry) => worldInfoSorter(a, b, top);
 }
 
@@ -751,7 +757,7 @@ export class WorldInfoDecorators {
     constructor(entry: WorldInfoEntry, override: boolean = false) {
         this.entry = entry;
         if (entry.decorators?.length) {
-            this.decorators = structuredClone(entry.decorators);
+            this.decorators = entry.decorators.slice();
             this.cleanContent = entry.content;
         } else {
             const [decorators, cleanContent] = parseDecorators(entry.content);
