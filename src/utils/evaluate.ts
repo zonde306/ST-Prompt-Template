@@ -90,10 +90,7 @@ export async function evaluateWIEntities(
     options: EvalTemplateOptions & EvaluateWorldEntitiesOptions = {}) {
     const allEntries = options.entries ?? await getEnabledWorldInfoEntries();
     const worldInfoData = selectActivatedEntries(
-        allEntries.filter(x => {
-            const hdl = new WorldInfoDecorators(x);
-            return hdl.isEnabled && (hdl.has(options.decorator) || x.comment.startsWith(options.comment ?? x.comment + ' '))
-        }),
+        allEntries.filter(x => WorldInfoDecorators.matchesEnabled(x, options.decorator, options.comment)),
         options.content ?? '',
         { vectorized: false }
     );

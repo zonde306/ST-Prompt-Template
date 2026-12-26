@@ -3,7 +3,7 @@ import { eventSource, event_types, chat, messageFormatting, GenerateOptions, upd
 import { prepareContext } from '../function/ejs';
 import { STATE, checkAndSave, clonePreviousMessage } from '../function/variables';
 import { extension_settings } from '../../../../../extensions.js';
-import { getEnabledWorldInfoEntries, deactivateActivateWorldInfo, LoreBook, getEnabledLoreBooks, getActivatedWIEntries, WorldInfoDecorators, getWorldInfoEntries, WorldInfoEntry, activateWorldInfo } from '../function/worldinfo';
+import { getEnabledWorldInfoEntries, getRenderWorldInfoEntries, deactivateActivateWorldInfo, LoreBook, getEnabledLoreBooks, getActivatedWIEntries, WorldInfoDecorators, getWorldInfoEntries, WorldInfoEntry, activateWorldInfo } from '../function/worldinfo';
 import { getCharacterDefine } from '../function/characters';
 import { settings } from './ui';
 import { activateRegex, deactivateRegex, applyRegex } from '../function/regex';
@@ -467,7 +467,8 @@ async function handleMessageRender(message_id: string, type?: string, isDryRun?:
         return messageFormatting(markup, message.name ?? '', !!message.is_system, !!message.is_user, message_idx);
     }
 
-    const worldEntries = await getEnabledWorldInfoEntries();
+    // Both hooks must see the same snapshot, even if message EJS enables the loader mid-render.
+    const worldEntries = await getRenderWorldInfoEntries();
     const sandbox = settings.sandbox ? new FunctionSandbox() : null;
     let newContent: string | null = null;
     let content: string | null = null;
