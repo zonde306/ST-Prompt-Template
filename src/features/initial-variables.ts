@@ -13,10 +13,7 @@ export async function handleInitialVariables(env: Record<string, unknown>, entri
     Object.keys(STATE.initialVariables).forEach(k => delete STATE.initialVariables[k]);
 
     await Promise.all(entries
-        .filter(e => {
-            const parsed = new WorldInfoDecorators(e);
-            return parsed.isEnabled && (parsed.has('@@initial_variables') || e.comment.startsWith('[InitialVariables]'));
-        })
+        .filter(e => WorldInfoDecorators.matchesEnabled(e, '@@initial_variables', '[InitialVariables]'))
         .map(async(x) => {
             const content = await evalTemplate(applyRegex(env, substituteParams(x.content), { worldinfo: true }), env, options);
             let data = {};
