@@ -1,0 +1,1 @@
+{"version":3,"file":"2395.index.js","mappings":"8GAAAA,EAAAC,QAAAC","sources":["webpack://extension-prompt-template/external module \"../libs/faker.mjs\""],"sourcesContent":["module.exports = __WEBPACK_EXTERNAL_MODULE__libs_faker_mjs_f3becd00__;"],"names":["module","exports","__WEBPACK_EXTERNAL_MODULE__libs_faker_mjs_f3becd00__"],"sourceRoot":""}
