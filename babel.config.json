@@ -3,12 +3,12 @@
     [
       "@babel/preset-env",
       {
-        "useBuiltIns": "usage",
-        "corejs": "3",
         "modules": false
       }
     ],
-    "@babel/preset-typescript"
+    ["@babel/preset-typescript", { "onlyRemoveTypeImports": false }]
   ],
+  "plugins": [["babel-plugin-polyfill-corejs3", { "method": "usage-global" }]],
+  "sourceType": "unambiguous",
   "sourceMaps": true
 }
