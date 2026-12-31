@@ -35,6 +35,8 @@ const serverConfig = {
             {
                 test: /\.js/,
                 exclude: /node_modules/,
+                // package.json uses "type": "module"; legacy UMD scripts still rely on require().
+                type: 'javascript/auto',
                 options: {
                     cacheDirectory: true,
                     presets: [
