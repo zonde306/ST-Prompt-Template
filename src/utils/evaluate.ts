@@ -7,6 +7,7 @@ import { copyText } from '../../../../../utils.js';
 import { Message } from '../modules/defines';
 import { renderInFrame } from './iframe';
 import { getRegexedString, regex_placement } from '../../../../regex/engine.js';
+import { reportPromptTemplateError } from '../modules/errors';
 
 /**
  * Wrap an error display for evalTemplate
@@ -39,6 +40,11 @@ export async function evalTemplateHandler(content: string,
 
         if (err instanceof SyntaxError)
             err.message += getSyntaxErrorInfo(content);
+
+        reportPromptTemplateError(err, {
+            phase: 'evaluate',
+            ...(where ? { where } : {}),
+        });
 
         console.error(err);
 

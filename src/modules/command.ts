@@ -6,6 +6,7 @@ import { STATE, checkAndSave } from '../function/variables';
 import { settings } from './ui';
 import { handlePreloadWorldInfo } from './handler';
 import { getCurrentChatId } from '../../../../../../script.js';
+import { reportPromptTemplateError } from './errors';
 
 SlashCommandParser.addCommandObject(SlashCommand.fromProps({
     name: 'ejs',
@@ -33,6 +34,10 @@ SlashCommandParser.addCommandObject(SlashCommand.fromProps({
                 // @ts-expect-error: TS2322
                 err.message += getSyntaxErrorInfo(value);
             }
+            reportPromptTemplateError(err, {
+                phase: 'slash_command',
+                where: '/ejs',
+            });
             console.error(err);
             throw err;
         } finally {

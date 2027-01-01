@@ -14,6 +14,7 @@ import { updateReasoningUI } from '../../../../../reasoning.js';
 import { handleInjectPrompt } from '../features/inject-prompt';
 import { handleInitialVariables } from '../features/initial-variables';
 import { FunctionSandbox } from '../3rdparty/vm-browserify';
+import { reportPromptTemplateError } from './errors';
 
 let runID = 0;
 let isFakeRun = false; // Avoid recursive processing
@@ -62,6 +63,10 @@ async function handleGenerateBefore(type: string, _data: GenerateOptions, dryRun
                 sandbox,
             });
         } catch (error) {
+            reportPromptTemplateError(error, {
+                phase: 'generate_before',
+                meta: { generateType },
+            });
             console.error('[Prompt Template] Error in generateBefore:', error);
             generateBefore = '';
             throw error;
@@ -114,6 +119,11 @@ async function handleWorldInfoLoaded(data: WorldInfoLoaded) {
                     if(settings.debug_enabled)
                         console.debug(content);
                 } catch (error) {
+                    reportPromptTemplateError(error, {
+                        phase: 'worldinfo_preprocess',
+                        where: `${entry.world}.${entry.comment}`,
+                        meta: { type, world: entry.world, uid: entry.uid, comment: entry.comment },
+                    });
                     console.error(`[Prompt Template] Error in ${type} preprocess entry: `, error, entry);
                     throw error;
                 }
@@ -141,6 +151,9 @@ async function handleWorldInfoLoaded(data: WorldInfoLoaded) {
         await applyDecorators('personaLore');
         await applyDecorators('chatLore');
     } catch(error) {
+        reportPromptTemplateError(error, {
+            phase: 'worldinfo_loaded',
+        });
         throw error;
     } finally {
         sandbox?.destroy();
@@ -368,6 +381,10 @@ async function processGenerateAfter(chat: Chat[], type: string = generateType): 
             chat = await handleInjectPrompt(chat, env, { sandbox }) ?? chat;
         }
     } catch (error) {
+        reportPromptTemplateError(error, {
+            phase: 'generate_after',
+            meta: { generateType: generateType },
+        });
         console.error('[Prompt Template] Error processing prompt:', error);
         throw error;
     } finally {
@@ -580,6 +597,15 @@ async function handleMessageRender(message_id: string, type?: string, isDryRun?:
         if (newContent != null)
             newContent = before + newContent + after;
     } catch(error) {
+        reportPromptTemplateError(error, {
+            phase: 'message_render',
+            where: `chat #${message_idx}.${message.swipe_id}`,
+            meta: {
+                messageId: message_idx,
+                swipeId: message.swipe_id ?? 0,
+                isDryRun: Boolean(isDryRun),
+            },
+        });
         console.error(`Error processing message #${message_idx}:`, error);
         newContent = null;
     } finally {
@@ -728,6 +754,9 @@ export async function handlePreloadWorldInfo(chat_filename?: string, force: bool
                 });
         }
     } catch(error) {
+        reportPromptTemplateError(error, {
+            phase: 'worldinfo_preload',
+        });
         console.error('[Prompt Template] Error processing world info:', error);
         throw error;
     } finally {
@@ -834,6 +863,10 @@ async function handleRefreshWorldInfo(world: string, _data: LoreBook) {
             );
         }
     } catch(error) {
+        reportPromptTemplateError(error, {
+            phase: 'worldinfo_refresh',
+            meta: { world },
+        });
         console.error('[Prompt Template] Error processing world info:', error);
         throw error;
     } finally {
@@ -928,6 +961,10 @@ async function handleCustomGenerated(data: { message: string }, generationId: st
             }
         );
     } catch(error) {
+        reportPromptTemplateError(error, {
+            phase: 'custom_generate',
+            where: `custom #${generationId}`,
+        });
         console.error('[Prompt Template] Error processing custom generate:', error);
         throw error;
     } finally {

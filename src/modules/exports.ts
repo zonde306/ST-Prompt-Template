@@ -7,6 +7,7 @@ import { handlePreloadWorldInfo } from './handler';
 import { getCurrentChatId } from '../../../../../../script.js';
 import { parseJSON, jsonPatch } from '../function/json-patch';
 import { createFinalization } from '../3rdparty/vm-browserify';
+import { clearErrorListeners, onError } from './errors';
 
 export async function init() {
     // @ts-expect-error
@@ -45,11 +46,13 @@ export async function init() {
         },
         compileTemplate,
         createInjectionSession,
+        onError,
         finalization: createFinalization(),
     };
 }
 
 export async function exit() {
+    clearErrorListeners();
     // @ts-expect-error
     delete globalThis.EjsTemplate;
 }
